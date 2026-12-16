@@ -2,9 +2,17 @@
 
 A fully rewritten personal website and blog explorer for [heyanshul.in](https://www.heyanshul.in).
 
-## What's new in this rewrite
+## What's new in this redesign
 
-- Brand new homepage design with cleaner content hierarchy.
+- A personal homepage that leads with Anshul's point of view — "I make software hard to break" — instead of explaining the blog system.
+- Hero with a terminal-style principles card, testing/security/AI pillars, selected GitHub projects, filterable featured writing, a "how I work" manifesto and a contact section.
+- Dark/light theme toggle (remembered across pages), sticky glass navigation, scroll-reveal animations and reduced-motion support.
+- SEO and social-sharing metadata, favicon, skip link and visible focus states.
+- Matching blog explorer design with better post typography, while keeping the existing Markdown pipeline.
+- Small blog fixes: correct breadcrumb trails for nested posts, `aria-expanded` on folders, per-post page titles, graceful load errors and escaped fallback rendering.
+
+## Blog experience
+
 - Rebuilt blog experience with:
   - nested section navigation,
   - keyword search,

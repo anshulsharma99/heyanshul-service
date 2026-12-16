@@ -38,7 +38,16 @@ function collectPosts(node, trail = []) {
   }
 }
 
-function renderTree(node, parent, filter = '') {
+function escapeHtml(text) {
+  return text
+    .replaceAll('&', '&amp;')
+    .replaceAll('<', '&lt;')
+    .replaceAll('>', '&gt;')
+    .replaceAll('"', '&quot;')
+    .replaceAll("'", '&#39;');
+}
+
+function renderTree(node, parent, filter = '', trail = []) {
   parent.innerHTML = '';
   const ul = document.createElement('ul');
   parent.appendChild(ul);
@@ -59,7 +68,7 @@ function renderTree(node, parent, filter = '') {
       link.title = value.summary || value.__file;
       link.addEventListener('click', (event) => {
         event.preventDefault();
-        loadPost(value.__file, value.title || name, value.summary || '', [name]);
+        loadPost(value.__file, value.title || name, value.summary || '', [...trail, name]);
       });
       li.appendChild(link);
       ul.appendChild(li);
@@ -71,13 +80,15 @@ function renderTree(node, parent, filter = '') {
     const button = document.createElement('button');
     button.type = 'button';
     button.textContent = `▾ ${name}`;
+    button.setAttribute('aria-expanded', 'true');
     button.addEventListener('click', () => {
       const hidden = nested.style.display === 'none';
       nested.style.display = hidden ? '' : 'none';
       button.textContent = `${hidden ? '▾' : '▸'} ${name}`;
+      button.setAttribute('aria-expanded', String(hidden));
     });
 
-    renderTree(value, nested, filter);
+    renderTree(value, nested, filter, [...trail, name]);
     if (!nested.querySelector('li')) {
       continue;
     }
@@ -107,19 +118,30 @@ function closeSidebarOnMobile() {
 }
 
 async function loadPost(path, title = path, summary = '', localTrail = []) {
-  const response = await fetch(`${ROOT_PATH}/${path}`);
-  if (!response.ok) {
-    dom.meta.textContent = `Could not load ${path}`;
-    dom.content.textContent = 'Request failed. Please verify the blog file exists.';
-    return;
-  }
+  dom.meta.textContent = 'Loading…';
+  try {
+    const response = await fetch(`${ROOT_PATH}/${path}`);
+    if (!response.ok) {
+      dom.meta.textContent = `Could not load ${path}`;
+      dom.content.textContent = 'Request failed. Please verify the blog file exists.';
+      return;
+    }
 
-  const markdown = await response.text();
-  dom.content.innerHTML = window.marked ? marked.parse(markdown) : `<pre>${markdown}</pre>`;
-  const trail = localTrail.length > 0 ? localTrail.join(' / ') : path;
-  dom.meta.textContent = `${trail}${summary ? ` · ${summary}` : ''}`;
-  history.replaceState(null, '', `#${encodeURIComponent(path)}`);
-  closeSidebarOnMobile();
+    const markdown = await response.text();
+    dom.content.classList.remove('empty');
+    dom.content.innerHTML = window.marked
+      ? marked.parse(markdown)
+      : `<pre>${escapeHtml(markdown)}</pre>`;
+    const trail = localTrail.length > 0 ? localTrail.join(' / ') : path;
+    dom.meta.textContent = `${trail}${summary ? ` · ${summary}` : ''}`;
+    document.title = `${title} · Anshul Sharma`;
+    history.replaceState(null, '', `#${encodeURIComponent(path)}`);
+    closeSidebarOnMobile();
+  } catch (error) {
+    console.error(error);
+    dom.meta.textContent = `Could not load ${path}`;
+    dom.content.textContent = 'Something went wrong while loading this post. Please try again.';
+  }
 }
 
 function findPostByPath(path) {
