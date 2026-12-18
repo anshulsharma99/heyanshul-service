@@ -109,6 +109,37 @@ body {
 		</div>
 
 		<script>
+// iOS Safari audio unlock (reconstructed from the e4609577 fix description:
+// gesture-resume + silent buffer + audioSession; that commit is not in this
+// repo/stage, so this is a re-implementation, not a copy).
+(function () {
+  try { if (navigator.audioSession) navigator.audioSession.type = 'playback'; } catch (e) {}
+  const ctxs = [];
+  const Orig = window.AudioContext || window.webkitAudioContext;
+  if (Orig) {
+    const Wrapped = function () { const c = new Orig(...arguments); ctxs.push(c); return c; };
+    Wrapped.prototype = Orig.prototype;
+    window.AudioContext = Wrapped;
+    if (window.webkitAudioContext) window.webkitAudioContext = Wrapped;
+  }
+  function unlock() {
+    try { if (navigator.audioSession) navigator.audioSession.type = 'playback'; } catch (e) {}
+    ctxs.forEach(function (c) {
+      try {
+        if (c.state === 'suspended') c.resume();
+        const b = c.createBuffer(1, 1, 22050);
+        const s = c.createBufferSource();
+        s.buffer = b; s.connect(c.destination); s.start(0);
+      } catch (e) {}
+    });
+  }
+  ['pointerdown', 'touchend', 'click', 'keydown'].forEach(function (ev) {
+    window.addEventListener(ev, unlock, { passive: true });
+  });
+  document.addEventListener('visibilitychange', function () { if (!document.hidden) unlock(); });
+})();
+</script>
+<script>
 // Pet test hosting shim: wasm/pck are stored gzip+base64 as text so they can be
 // published through the GitHub connector; decode them in-browser on request.
 (function () {
@@ -118,7 +149,7 @@ body {
     const m = url.match(/index\.(wasm|pck)(\?|$)/);
     if (!m) return realFetch(input, init);
     const kind = m[1];
-    const counts = { wasm: 26, pck: 10 };
+    const counts = { wasm: 26, pck: 15 };
     let b64 = '';
     for (let i = 0; i < counts[kind]; i++) {
       const part = 'index.' + kind + '.b64.' + String(i).padStart(2, '0') + '.txt';
@@ -140,7 +171,7 @@ body {
 </script>
 <script src="index.js"></script>
 		<script>
-const GODOT_CONFIG = {"args":[],"canvasResizePolicy":2,"emscriptenPoolSize":8,"ensureCrossOriginIsolationHeaders":true,"executable":"index","experimentalVK":false,"fileSizes":{"index.pck":4536372,"index.wasm":39514754},"focusCanvas":true,"gdextensionLibs":[],"godotPoolSize":4};
+const GODOT_CONFIG = {"args":[],"canvasResizePolicy":2,"emscriptenPoolSize":8,"ensureCrossOriginIsolationHeaders":true,"executable":"index","experimentalVK":false,"fileSizes":{"index.pck":7171116,"index.wasm":39514754},"focusCanvas":true,"gdextensionLibs":[],"godotPoolSize":4};
 const GODOT_THREADS_ENABLED = false;
 const engine = new Engine(GODOT_CONFIG);
 
@@ -244,34 +275,6 @@ const engine = new Engine(GODOT_CONFIG);
 	}
 }());
 		</script>
-	<script>
-// iOS Safari audio unlock: AudioContext starts suspended and the silent
-// switch mutes Web Audio. Resume on every gesture until running, and ask
-// for a playback audio session so sound plays like media.
-(function () {
-  try { if (navigator.audioSession) navigator.audioSession.type = 'playback'; } catch (e) {}
-  function unlock() {
-    try { if (navigator.audioSession) navigator.audioSession.type = 'playback'; } catch (e) {}
-    var ctx = (typeof GodotAudio !== 'undefined' && GodotAudio) ? GodotAudio.ctx : null;
-    if (ctx) {
-      if (ctx.state !== 'running') ctx.resume();
-      // Play a silent buffer inside the gesture to fully unlock iOS.
-      try {
-        var src = ctx.createBufferSource();
-        src.buffer = ctx.createBuffer(1, 1, 22050);
-        src.connect(ctx.destination);
-        src.start(0);
-      } catch (e) {}
-    }
-  }
-  ['pointerdown','touchend','click','keydown'].forEach(function (ev) {
-    window.addEventListener(ev, unlock, { capture: true, passive: true });
-  });
-  document.addEventListener('visibilitychange', function () {
-    if (!document.hidden) unlock();
-  });
-})();
-</script>
-</body>
+	</body>
 </html>
 
